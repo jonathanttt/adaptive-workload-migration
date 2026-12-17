@@ -1,5 +1,11 @@
 # Adaptive Workload Migration
 
+### Guided replay
+
+Compare continuing, restarting and restoring on a shared simulated clock. Change the transfer rate or remaining deadline to see which option finishes in time. The animation performs no file transfer.
+
+Choose a scenario above the animation. Pause, jump to a numbered step, or replay the sequence. Detailed controls remain below. With reduced motion enabled, the lesson opens on its result and plays only on request.
+
 **[Open the interactive demo ↗](https://jonathanttt.github.io/adaptive-workload-migration/)** · Compare staying, restarting and restoring a checkpoint as bandwidth and deadlines change.
 
 Should a running job switch to a faster machine? This dependency-free Node.js 22 model compares **staying**, **restarting from scratch**, and **restoring a compatible checkpoint**. The browser and CLI use the same pure decision function.

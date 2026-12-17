@@ -1,5 +1,6 @@
 import {baseline, scenarios, evaluate} from './migration.mjs';
 import { sweep, csv } from './sensitivity.mjs';
+import { migrationLesson } from './walk.mjs';
 
 const lab = document.querySelector('#lab');
 const modes = {STAY:'留在原機', RESTART:'從頭重算', RESTORE:'搬移檢查點', INFEASIBLE:'都會逾時'};
@@ -90,6 +91,7 @@ function slider([id,name,min,max,step]) {
 }
 const tones = { STAY:'var(--blue)', RESTART:'#835fc5', RESTORE:'var(--accent)', INFEASIBLE:'var(--orange)' };
 const buttons = [...lab.querySelectorAll('[data-scenario]')];
+const tutorial = migrationLesson(choose);
 let x;
 function render() {
   const r = evaluate(x);
@@ -133,6 +135,7 @@ function render() {
     : '只比較完成時間，固定其他條件時，' + r.plans.slice(1).map(p =>
       modes[p.mode] + '至少需要 ' + (Math.floor(Number(p.breakEven.toFixed(8))) + 1) + ' 個剩餘單位').join('，') +
       '才能快過原機。實際決策另看最低收益、冷卻與期限。';
+  tutorial(x);
 }
 function choose(name) { x = {...baseline, ...scenarios[name]}; render(); }
 for (const b of buttons) b.onclick = () => choose(b.dataset.scenario);
