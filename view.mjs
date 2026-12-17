@@ -1,4 +1,5 @@
 import {baseline, scenarios, evaluate} from './migration.mjs';
+import { sweep, csv } from './sensitivity.mjs';
 
 const lab = document.querySelector('#lab');
 const modes = {STAY:'留在原機', RESTART:'從頭重算', RESTORE:'搬移檢查點', INFEASIBLE:'都會逾時'};
@@ -15,12 +16,16 @@ const sliders = [
   ['goodputMBps','有效傳輸速率',5,400,5,'MB/s'],
   ['checkpointMB','檢查點大小',0,2400,50,'MB'],
   ['deadline','距離期限',5,200,5,'s'],
-  ['cooldownLeft','冷卻剩餘時間',0,60,1,'s']
+  ['cooldownLeft','冷卻剩餘時間',0,60,1,'s'],
+  ['sourceRate','原機速度',10,200,5,'單位/s'],
+  ['downtime','停機時間',0,30,1,'s'],
+  ['warmup','暖機時間',0,60,1,'s'],
+  ['minGain','最低節省時間',0,60,1,'s']
 ];
 const fmt = n => String(Number(n.toFixed(2)));
 const reasons = {
-  GAIN:'搬移後的淨收益達到 5 秒門檻。',
-  SMALL_GAIN:'移動雖然更快，但省不到 5 秒。暫時留在原機，避免反覆切換。',
+  GAIN:'搬移後的淨收益達到最低節省門檻。',
+  SMALL_GAIN:'移動雖然更快，但省下的時間不足。暫時留在原機，避免反覆切換。',
   LOCAL_FASTEST:'留在原機已經最快，移動無法縮短時間。',
   COOLDOWN:'原機能準時完成。冷卻期間暫不切換，等下次評估。',
   DEADLINE_RESCUE:'原機會逾時。為了趕上期限，這次可略過冷卻與最低收益門檻。',
@@ -41,6 +46,10 @@ lab.innerHTML = `
 #lab .mg-controls input{margin-bottom:0}
 #lab .mg-controls output{font-size:13px}
 #lab .mg-warn{color:var(--orange)}
+#mg-rail{display:grid;grid-template-columns:repeat(80,minmax(0,1fr));gap:1px}
+#mg-rail span{height:24px}
+#mg-rail [data-picked=true]{outline:2px solid var(--ink);outline-offset:1px}
+#lab .mg-controls summary{cursor:pointer;color:var(--accent);font-weight:600}
 </style>
 <div class="mg-presets">${Object.entries(presets).map(([id,name]) =>
   `<button type="button" data-scenario="${id}">${name}</button>`).join('')}</div>
@@ -53,19 +62,33 @@ lab.innerHTML = `
     <div class="mg-rows" id="mg-bars"></div>
     <div class="tip" id="mg-note"></div>
     <div><h3>還剩多少工作才值得搬？</h3><p id="mg-threshold" class="muted"></p></div>
+    <div class="row"><h3>傳輸速率敏感度</h3><button type="button" id="mg-csv">匯出 80 筆 CSV</button></div>
+    <div>
+      <div id="mg-rail" aria-hidden="true"></div>
+      <div class="row muted"><span>5 MB/s</span><span>400 MB/s</span></div>
+    </div>
+    <p class="muted" aria-live="polite" id="mg-sweep"></p>
   </section>
   <aside class="panel stack">
     <div class="row"><h2>任務條件</h2><button type="button" id="mg-reset">重設</button></div>
-    <div class="mg-controls">${sliders.map(([id,name,min,max,step]) =>
-      `<div><div class="row"><label for="mg-${id}">${name}</label><output id="mg-${id}-value" for="mg-${id}"></output></div>
-       <input type="range" id="mg-${id}" min="${min}" max="${max}" step="${step}"></div>`).join('')}</div>
+    <div class="mg-controls">${sliders.slice(0,7).map(slider).join('')}
+      <details id="mg-assumptions"><summary>調整原機速度、停機與收益門檻</summary>
+        <div class="mg-controls" style="margin-top:10px">${sliders.slice(7).map(slider).join('')}</div>
+      </details>
+    </div>
     <label><input type="checkbox" id="mg-compatible">允許且可相容地還原檢查點</label>
-    <p class="muted">原機每秒 40 單位。移動需停機 2 秒、暖機 3 秒。假設各階段依序執行，無額外排隊。</p>
+    <p class="muted" id="mg-summary"></p>
+    <a href="https://jonathanttt.github.io/compute-lab-integration/">整合實驗 ↗</a>
   </aside>
 </div>
 <p class="muted" style="margin-top:14px">工作單位代表可重播的等量運算。此頁只比較成本，未傳送資料或搬移模型的 KV cache。</p>`;
 
 const el = id => lab.querySelector('#mg-' + id);
+function slider([id,name,min,max,step]) {
+  return `<div><div class="row"><label for="mg-${id}">${name}</label><output id="mg-${id}-value" for="mg-${id}"></output></div>
+    <input type="range" id="mg-${id}" min="${min}" max="${max}" step="${step}"></div>`;
+}
+const tones = { STAY:'var(--blue)', RESTART:'#835fc5', RESTORE:'var(--accent)', INFEASIBLE:'var(--orange)' };
 const buttons = [...lab.querySelectorAll('[data-scenario]')];
 let x;
 function render() {
@@ -95,6 +118,16 @@ function render() {
     </div>`;
   }).join('') + (x.compatible ? '' : '<p class="muted">RESTORE 已排除，檢查點不可用。</p>');
   el('note').textContent = reasons[r.reason];
+  el('summary').textContent = '原機每秒 ' + x.sourceRate + ' 單位。停機 ' + x.downtime +
+    ' 秒、暖機 ' + x.warmup + ' 秒。最低節省 ' + x.minGain + ' 秒。假設各階段依序執行，無額外排隊。';
+  const rows = sweep(x), groups = [];
+  el('rail').innerHTML = rows.map(({action, goodputMBps}) => {
+    if (groups.at(-1)?.action !== action) groups.push({action, from:goodputMBps});
+    groups.at(-1).to = goodputMBps;
+    return `<span data-picked="${goodputMBps === x.goodputMBps}" style="background:${tones[action]}"></span>`;
+  }).join('');
+  el('sweep').innerHTML = '固定其他條件，每 5 MB/s 取樣一次。框線標示目前速率。<br>' +
+    groups.map(({action,from,to}) => `<span style="color:${tones[action]}">■</span> ${from === to ? from : from + '–' + to} MB/s · ${modes[action]}`).join('　');
   el('threshold').textContent = x.targetRate <= x.sourceRate
     ? '目的地不比原機快，剩餘工作再多也無法抵銷搬移成本。'
     : '只比較完成時間，固定其他條件時，' + r.plans.slice(1).map(p =>
@@ -106,4 +139,11 @@ for (const b of buttons) b.onclick = () => choose(b.dataset.scenario);
 for (const [id] of sliders) el(id).oninput = e => { x[id] = e.target.valueAsNumber; render(); };
 el('compatible').onchange = e => { x.compatible = e.target.checked; render(); };
 el('reset').onclick = () => choose('normal');
+el('csv').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([csv(x)], {type:'text/csv;charset=utf-8'}));
+  link.download = 'migration-sensitivity.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
 choose('normal');

@@ -4,6 +4,10 @@
 
 Should a running job switch to a faster machine? This dependency-free Node.js 22 model compares **staying**, **restarting from scratch**, and **restoring a compatible checkpoint**. The browser and CLI use the same pure decision function.
 
+## Find where the recommendation changes
+
+Expand **調整原機速度、停機與收益門檻** in the demo to edit source speed, downtime, warm-up and minimum required savings. The sensitivity strip and downloadable CSV call the same decision function at 80 transfer rates from 5 to 400 MB/s. All other inputs stay fixed. Rates are sampled at 5 MB/s intervals. The default first recommends restore at the 35 MB/s sample. Disabled restore costs appear as blank CSV fields. See the [integrated lab](https://jonathanttt.github.io/compute-lab-integration/) for placement before the migration decision.
+
 ## Reproduce the examples
 
 ```sh
