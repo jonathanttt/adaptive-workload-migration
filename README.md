@@ -1,5 +1,9 @@
 # Adaptive Workload Migration
 
+**Compute Lab 06 / 09** · [Open demo](https://jonathanttt.github.io/adaptive-workload-migration/) · [All labs](https://github.com/jonathanttt/compute-lab-integration#lab-directory) · [← 05 Worker placement](https://github.com/jonathanttt/network-aware-placement) · [07 Dora placement →](https://github.com/jonathanttt/dora-placement-planner)
+
+Will the saved compute time pay for the move?
+
 ### Guided replay
 
 Compare continuing, restarting and restoring on a shared simulated clock. Change the transfer rate or remaining deadline to see which option finishes in time. The animation performs no file transfer.
