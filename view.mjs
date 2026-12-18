@@ -7,8 +7,8 @@ const modes = {STAY:'留在原機', RESTART:'從頭重算', RESTORE:'搬移檢�
 const presets = {normal:'一般', slowLink:'慢速網路', early:'剛開始', late:'接近完成',
   cooldown:'冷卻中', urgent:'即將到期', impossible:'無法達標'};
 const segments = [
-  ['pause','停機','#a44320'], ['transfer','傳輸','#ec9e39'], ['warmup','暖機','#835fc5'],
-  ['replay','重算','#315fca'], ['compute','剩餘運算','#007760']
+  ['pause','停機','#ec8475'], ['transfer','傳輸','var(--orange)'], ['warmup','暖機','#bb9bfb'],
+  ['replay','重算','var(--blue)'], ['compute','剩餘運算','var(--green)']
 ];
 const sliders = [
   ['remaining','剩餘工作',100,6000,100,'單位'],
@@ -36,9 +36,9 @@ lab.innerHTML = `
 <style>
 #lab .mg-presets{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}
 #lab .mg-presets button{padding:6px 11px}
-#lab .mg-cost{padding:12px 14px;border:1px solid var(--line);border-radius:12px}
-#lab .mg-chosen{border-color:var(--accent);background:#f4fbf8}
-#lab .mg-track{height:25px;display:flex;overflow:hidden;border-radius:6px;background:#e7edf0;margin:9px 0}
+#lab .mg-cost{padding:12px 14px;border:1px solid var(--line);border-radius:8px}
+#lab .mg-chosen{border-color:#25745f;background:#132e2b}
+#lab .mg-track{height:25px;display:flex;overflow:hidden;border-radius:6px;background:#253342;margin:9px 0}
 #lab .mg-keys{display:flex;flex-wrap:wrap;gap:6px 15px}
 #lab .mg-keys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
 #lab .mg-rows{display:grid;gap:10px}
@@ -89,7 +89,7 @@ function slider([id,name,min,max,step]) {
   return `<div><div class="row"><label for="mg-${id}">${name}</label><output id="mg-${id}-value" for="mg-${id}"></output></div>
     <input type="range" id="mg-${id}" min="${min}" max="${max}" step="${step}"></div>`;
 }
-const tones = { STAY:'var(--blue)', RESTART:'#835fc5', RESTORE:'var(--accent)', INFEASIBLE:'var(--orange)' };
+const tones = { STAY:'var(--blue)', RESTART:'#bb9bfb', RESTORE:'var(--green)', INFEASIBLE:'var(--orange)' };
 const buttons = [...lab.querySelectorAll('[data-scenario]')];
 const tutorial = migrationLesson(choose);
 let x;
